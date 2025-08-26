@@ -11,26 +11,18 @@ export class PaymentService {
    * Route payment to appropriate provider based on fraud risk
    * @param amount - Payment amount in cents
    * @param currency - Payment currency
-   * @param domain - Domain name
-   * @param email - Email address
+   * @param riskScore - Fraud risk score
    * @returns Payment result with provider and status
    */
   public async processPayment(
     amount: number,
     currency: string,
-    domain: string,
-    email: string
+    riskScore: number
   ): Promise<{
     provider: "stripe" | "paypal" | "blocked";
     status: "success" | "failed" | "blocked";
     transactionId?: string;
   }> {
-    const riskScore = this.fraudDetectionService.calculateFraudScore(
-      amount,
-      domain,
-      email
-    );
-
     // Block payment if risk score is too high
     if (this.fraudDetectionService.shouldBlockPayment(riskScore)) {
       return {

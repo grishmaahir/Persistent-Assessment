@@ -1,14 +1,24 @@
+import OpenAI from 'openai';
 import { FraudDetectionService } from "./fraudDetectionService";
+import { config } from "../config/environment";
 
 export class ExplanationService {
   private fraudDetectionService: FraudDetectionService;
+  private openai: OpenAI | null = null;
 
   constructor() {
     this.fraudDetectionService = new FraudDetectionService();
+    
+    // Initialize OpenAI client if API key is available
+    if (config.openaiApiKey) {
+      this.openai = new OpenAI({
+        apiKey: config.openaiApiKey,
+      });
+    }
   }
 
   /**
-   * Generate human-readable explanation for payment decision
+   * Generate human-readable explanation for payment decision using LLM
    * @param riskScore - Calculated fraud risk score
    * @param amount - Payment amount in cents
    * @param email - Email address
@@ -17,17 +27,148 @@ export class ExplanationService {
    * @param status - Payment status
    * @returns Human-readable explanation
    */
-  public generateExplanation(
+  public async generateExplanation(
     riskScore: number,
     amount: number,
     email: string,
     domain: string,
     provider: string,
     status: string
-  ): string {
+  ): Promise<string> {
     const riskLevel = this.fraudDetectionService.getRiskLevel(riskScore);
     const amountInDollars = (amount / 100).toFixed(2);
 
+    // Try to generate explanation using LLM first
+    if (this.openai) {
+      try {
+        const llmExplanation = await this.generateLLMExplanation(
+          riskScore,
+          amountInDollars,
+          email,
+          domain,
+          provider,
+          status,
+          riskLevel
+        );
+        return llmExplanation;
+      } catch (error) {
+        console.warn('LLM explanation generation failed, falling back to hardcoded explanation:', error);
+      }
+    }
+
+    // Fallback to hardcoded explanations
+    return this.generateFallbackExplanation(
+      riskScore,
+      amountInDollars,
+      email,
+      domain,
+      provider,
+      status,
+      riskLevel
+    );
+  }
+
+  /**
+   * Generate explanation using OpenAI LLM
+   */
+  private async generateLLMExplanation(
+    riskScore: number,
+    amountInDollars: string,
+    email: string,
+    domain: string,
+    provider: string,
+    status: string,
+    riskLevel: string
+  ): Promise<string> {
+    if (!this.openai) {
+      throw new Error('OpenAI client not initialized');
+    }
+
+    const prompt = this.buildLLMPrompt(
+      riskScore,
+      amountInDollars,
+      email,
+      domain,
+      provider,
+      status,
+      riskLevel
+    );
+
+    const completion = await this.openai.chat.completions.create({
+      model: config.openaiModel,
+      messages: [
+        {
+          role: "system",
+          content: "You are a payment security expert. Generate concise, professional explanations for payment decisions. Keep responses under 150 words and focus on being helpful and informative."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      max_tokens: 200,
+      temperature: 0.3,
+    });
+
+    return completion.choices[0]?.message?.content || this.generateFallbackExplanation(
+      riskScore,
+      amountInDollars,
+      email,
+      domain,
+      provider,
+      status,
+      riskLevel
+    );
+  }
+
+  /**
+   * Build prompt for LLM
+   */
+  private buildLLMPrompt(
+    riskScore: number,
+    amountInDollars: string,
+    email: string,
+    domain: string,
+    provider: string,
+    status: string,
+    riskLevel: string
+  ): string {
+    const riskPercentage = (riskScore * 100).toFixed(1);
+    const providerText = provider === "stripe" ? "Stripe" : provider === "paypal" ? "PayPal" : "payment system";
+
+    let basePrompt = `Payment Details:
+- Amount: $${amountInDollars}
+- Email: ${email}
+- Domain: ${domain}
+- Risk Score: ${riskPercentage}% (${riskLevel} risk)
+- Provider: ${providerText}
+- Status: ${status}
+
+`;
+
+    if (status === "blocked") {
+      basePrompt += `This payment was BLOCKED due to fraud risk. Explain why it was blocked in a professional, helpful manner. Mention the risk factors and reassure the user about security measures.`;
+    } else if (status === "success") {
+      basePrompt += `This payment was PROCESSED SUCCESSFULLY. Explain the transaction was completed and mention the risk level and provider used. Be reassuring about the security.`;
+    } else {
+      basePrompt += `This payment FAILED during processing. Explain that there was a technical issue and suggest next steps.`;
+    }
+
+    return basePrompt;
+  }
+
+  /**
+   * Generate fallback explanation when LLM is not available
+   */
+  private generateFallbackExplanation(
+    riskScore: number,
+    amountInDollars: string,
+    email: string,
+    domain: string,
+    provider: string,
+    status: string,
+    riskLevel: string
+  ): string {
     if (status === "blocked") {
       return this.generateBlockedExplanation(
         riskScore,
@@ -56,7 +197,7 @@ export class ExplanationService {
   }
 
   /**
-   * Generate explanation for blocked payments
+   * Generate explanation for blocked payments (fallback)
    */
   private generateBlockedExplanation(
     riskScore: number,
@@ -107,7 +248,7 @@ export class ExplanationService {
   }
 
   /**
-   * Generate explanation for successful payments
+   * Generate explanation for successful payments (fallback)
    */
   private generateSuccessExplanation(
     riskScore: number,
@@ -133,7 +274,7 @@ export class ExplanationService {
   }
 
   /**
-   * Generate explanation for failed payments
+   * Generate explanation for failed payments (fallback)
    */
   private generateFailedExplanation(
     riskScore: number,

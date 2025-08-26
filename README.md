@@ -7,7 +7,7 @@ A robust Express.js TypeScript application that processes online payments with i
 - **Fraud Detection**: Configurable heuristics for detecting suspicious payments
 - **Payment Routing**: Intelligent routing to Stripe (low risk) or PayPal (medium risk)
 - **Transaction Logging**: In-memory storage of all payment transactions
-- **Human-Readable Explanations**: AI-like explanations for payment decisions
+- **AI-Powered Explanations**: OpenAI LLM integration for natural-language explanations of payment decisions
 - **RESTful API**: Clean API endpoints for payment processing
 - **Comprehensive Testing**: Jest and Supertest for thorough test coverage
 - **Docker Support**: Containerized deployment with Docker and Docker Compose
@@ -26,7 +26,6 @@ A robust Express.js TypeScript application that processes online payments with i
 
    ```bash
    git clone <repository-url>
-   cd fraud-detection-payment-service
    ```
 
 2. **Install dependencies**
@@ -221,17 +220,34 @@ export const fraudConfig: FraudConfig = {
 
 ## 🤖 AI Usage Notes
 
-The application includes an `ExplanationService` that generates human-readable explanations for payment decisions. This service:
+The application includes an `ExplanationService` that uses OpenAI's GPT models to generate natural-language explanations for payment decisions. This service:
 
-- **Analyzes Risk Factors**: Identifies specific reasons for risk assessment
-- **Provides Context**: Explains why payments were allowed or blocked
-- **Uses Natural Language**: Generates explanations similar to LLM responses
-- **Maintains Transparency**: Helps users understand payment decisions
+- **LLM Integration**: Uses OpenAI GPT-3.5-turbo for generating explanations
+- **Fallback System**: Falls back to hardcoded explanations if LLM is unavailable
+- **Professional Tone**: Generates helpful, professional explanations
+- **Risk Context**: Provides detailed context about why decisions were made
 
-**Example Explanations:**
+### OpenAI Setup (Optional)
 
-- _"Payment blocked due to suspicious domain: suspicious.ru. Risk score: 85.0% (HIGH risk)."_
-- _"Payment of $50.00 processed successfully through Stripe. Risk score: 15.0% (LOW risk)."_
+To enable LLM-powered explanations:
+
+1. **Get OpenAI API Key**: Sign up at [OpenAI Platform](https://platform.openai.com/api-keys)
+2. **Set Environment Variable**: Add your API key to `.env` file:
+   ```bash
+   OPENAI_API_KEY=your_api_key_here
+   OPENAI_MODEL=gpt-3.5-turbo  # Optional, defaults to gpt-3.5-turbo
+   ```
+3. **Restart Application**: The service will automatically use LLM explanations
+
+### Example Explanations:
+
+**With LLM (OpenAI):**
+
+- _"Your payment of $200.00 was blocked due to multiple risk factors including the suspicious domain 'suspicious.ru' and the large transaction amount. Our fraud detection system flagged this as high risk (85.0%) to protect your account security. We recommend using a different payment method or contacting support for assistance."_
+
+**Without LLM (Fallback):**
+
+- _"Payment blocked due to suspicious domain: suspicious.ru. Risk score: 85.0% (HIGH risk). This transaction was flagged by our fraud detection system and has been automatically blocked for your security."_
 
 ## 🏗️ Project Structure
 
@@ -264,6 +280,8 @@ src/
 - `PORT`: Server port (default: 3000)
 - `NODE_ENV`: Environment mode (development/production)
 - `ALLOWED_ORIGINS`: CORS allowed origins (default: \*)
+- `OPENAI_API_KEY`: OpenAI API key for LLM explanations (optional)
+- `OPENAI_MODEL`: OpenAI model to use (default: gpt-3.5-turbo)
 
 ### Fraud Detection Tuning
 
@@ -315,20 +333,3 @@ Modify `src/config/fraudRules.ts` to adjust:
 6. **Security**: Implement HTTPS, input sanitization, CORS policies
 7. **Payment Providers**: Integrate real Stripe and PayPal SDKs
 8. **Fraud Services**: Integrate with external fraud detection services
-
-## 📄 License
-
-MIT License - see LICENSE file for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests for new functionality
-5. Run the test suite
-6. Submit a pull request
-
-## 📞 Support
-
-For questions or issues, please open an issue on GitHub or contact the development team.

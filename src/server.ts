@@ -1,6 +1,10 @@
+import dotenv from "dotenv";
 import app from "./app";
 
-const PORT = process.env.PORT || 3300;
+// Load environment variables
+dotenv.config();
+
+const PORT = process.env.PORT || 3000;
 const NODE_ENV = process.env.NODE_ENV || "development";
 
 const server = app.listen(PORT, () => {

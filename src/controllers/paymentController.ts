@@ -38,12 +38,11 @@ export class PaymentController {
       const paymentResult = await this.paymentService.processPayment(
         amount,
         currency,
-        domain,
-        email
+        riskScore
       );
 
       // Generate explanation for the decision
-      const explanation = this.explanationService.generateExplanation(
+      const explanation = await this.explanationService.generateExplanation(
         riskScore,
         amount,
         email,
